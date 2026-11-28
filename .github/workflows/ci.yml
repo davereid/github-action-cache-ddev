@@ -120,6 +120,7 @@ jobs:
         run: |
           mkdir -p vendor/example/package node_modules/example
           echo '{}' > vendor/example/package/composer.lock
+          echo '{}' > vendor/example/package/patches.lock.json
           echo '{}' > node_modules/example/package-lock.json
           echo '{}' > node_modules/example/yarn.lock
 
