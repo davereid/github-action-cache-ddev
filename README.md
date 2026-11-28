@@ -70,15 +70,7 @@ The cache key covers every `composer.lock`, `package-lock.json`, `yarn.lock` and
 
 ## Composer patches
 
-[composer-patches](https://github.com/cweagans/composer-patches) 2 keeps downloaded patches in Composer's cache, which this action saves, but only reuses them when it knows their hashes from `patches.lock.json`. Commit `patches.lock.json`, or every run downloads every patch again.
-
-The `patches.lock.json` that `composer install` first writes has `"sha256": null` for every patch, so the cache still isn't used. Run `composer patches-relock` to record the hashes, then commit the file:
-
-```sh
-ddev composer patches-relock
-```
-
-composer-patches 1.x doesn't cache patches at all.
+[composer-patches](https://github.com/cweagans/composer-patches) 2 keeps downloaded patches in Composer's cache, which this action saves, but only reuses them when it knows their hashes from `patches.lock.json`. Commit `patches.lock.json`, or every run downloads every patch again. composer-patches 1.x doesn't cache patches at all.
 
 Caching DDEV's Docker images doesn't help: restoring them takes longer than pulling them ([ddev/github-action-setup-ddev#15](https://github.com/ddev/github-action-setup-ddev/issues/15)). To skip the whole DDEV setup instead, including images and add-ons, use runners that start from a snapshot, as in [Using WarpBuild to speed up DDEV in CI](https://ddev.com/blog/ddev-ci-warpbuild/). Then this action isn't needed.
 
