@@ -1,7 +1,8 @@
 name: Benchmark
 
 # Times ddev start and the dependency install with and without a warm cache,
-# for Drupal core alone, Drupal CMS, and Varbase, a distribution with hundreds of packages.
+# for Drupal core alone, Drupal CMS, and two distributions with hundreds of packages and
+# patches: Open Social (composer-patches 1.x) and Varbase (composer-patches 2.x).
 on:
   pull_request:
     paths:
@@ -24,11 +25,13 @@ jobs:
       contents: read # actions/checkout
     strategy:
       matrix:
-        project: [ddevProjDrupalCore, ddevProjDrupalCms, ddevProjVarbase]
+        project: [ddevProjDrupalCore, ddevProjDrupalCms, ddevProjOpenSocial, ddevProjVarbase]
         include:
           - project: ddevProjDrupalCore
             install: ddev composer install
           - project: ddevProjDrupalCms
+            install: ddev composer install
+          - project: ddevProjOpenSocial
             install: ddev composer install
           - project: ddevProjVarbase
             install: ddev composer install && ddev yarn install --immutable
@@ -62,7 +65,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [ddevProjDrupalCore, ddevProjDrupalCms, ddevProjVarbase]
+        project: [ddevProjDrupalCore, ddevProjDrupalCms, ddevProjOpenSocial, ddevProjVarbase]
         cache: [none, warm]
         run: [1, 2, 3, 4, 5]
         include:
