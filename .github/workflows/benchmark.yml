@@ -41,7 +41,7 @@ jobs:
           persist-credentials: false
 
       # @todo Pin to a release once one supports version: head (ddev/github-action-setup-ddev#57).
-      - uses: ddev/github-action-setup-ddev@222a22f69087994aeb075fd87c45a8c8cd61ae76 # main
+      - uses: ddev/github-action-setup-ddev@798b95fd35b9eb13080a2b598d8827f8951d935e # main
         with:
           ddevDir: tests/benchmarks/${{ matrix.project }}
           autostart: false
@@ -77,7 +77,7 @@ jobs:
           persist-credentials: false
 
       # @todo Pin to a release once one supports version: head (ddev/github-action-setup-ddev#57).
-      - uses: ddev/github-action-setup-ddev@222a22f69087994aeb075fd87c45a8c8cd61ae76 # main
+      - uses: ddev/github-action-setup-ddev@798b95fd35b9eb13080a2b598d8827f8951d935e # main
         with:
           ddevDir: tests/benchmarks/${{ matrix.project }}
           autostart: false
