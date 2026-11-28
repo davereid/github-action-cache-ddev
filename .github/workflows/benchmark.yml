@@ -64,14 +64,10 @@ jobs:
       matrix:
         project: [ddevProjDrupalCore, ddevProjDrupalCms, ddevProjVarbase]
         cache: [none, warm]
-        run: [1, 2, 3]
+        run: [1, 2, 3, 4, 5]
         include:
-          - project: ddevProjDrupalCore
-            install: ddev composer install
-          - project: ddevProjDrupalCms
-            install: ddev composer install
           - project: ddevProjVarbase
-            install: ddev composer install && ddev yarn install --immutable
+            yarn: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -99,13 +95,20 @@ jobs:
           ddev start
           echo "T_STARTED=$(date +%s)" >> "$GITHUB_ENV"
 
-      - name: Install dependencies
+      # --profile times each line of output, and -v shows composer-patches' "Found cached patch" lines.
+      - name: Install Composer dependencies
         working-directory: tests/benchmarks/${{ matrix.project }}
-        env:
-          INSTALL: ${{ matrix.install }}
         run: |
-          eval "$INSTALL"
-          echo "T_INSTALLED=$(date +%s)" >> "$GITHUB_ENV"
+          ddev composer install --profile -v
+          echo "T_COMPOSER=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Install Yarn dependencies
+        if: matrix.yarn
+        working-directory: tests/benchmarks/${{ matrix.project }}
+        run: ddev yarn install --immutable
+
+      - name: Stop the clock
+        run: echo "T_INSTALLED=$(date +%s)" >> "$GITHUB_ENV"
 
       - name: Record the timings
         env:
@@ -122,8 +125,9 @@ jobs:
           jq -n --arg project "$PROJECT" --arg cache "$CACHE" --argjson run "$RUN" \
             --argjson restore $((T_RESTORED - T_BEGIN)) \
             --argjson start $((T_STARTED - T_RESTORED)) \
-            --argjson install $((T_INSTALLED - T_STARTED)) \
-            '{$project, $cache, $run, $restore, $start, $install, total: ($restore + $start + $install)}' \
+            --argjson composer $((T_COMPOSER - T_STARTED)) \
+            --argjson yarn $((T_INSTALLED - T_COMPOSER)) \
+            '{$project, $cache, $run, $restore, $start, $composer, $yarn, total: ($restore + $start + $composer + $yarn)}' \
             | tee timing.json
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -146,11 +150,11 @@ jobs:
       - name: Summarize the timings
         run: |
           {
-            echo '| Project | Cache | Runs | Restore | ddev start | Install | Total |'
-            echo '| --- | --- | --- | --- | --- | --- | --- |'
+            echo '| Project | Cache | Runs | Restore | ddev start | Composer | Yarn | Total |'
+            echo '| --- | --- | --- | --- | --- | --- | --- | --- |'
             jq -rs '
               def median: sort | .[length / 2 | floor];
               group_by(.project, .cache)[]
-              | "| \(.[0].project) | \(.[0].cache) | \(length) | \(map(.restore) | median)s | \(map(.start) | median)s | \(map(.install) | median)s | \(map(.total) | median)s |"
+              | "| \(.[0].project) | \(.[0].cache) | \(length) | \(map(.restore) | median)s | \(map(.start) | median)s | \(map(.composer) | median)s | \(map(.yarn) | median)s | \(map(.total) | median)s |"
             ' timing-*/timing.json
           } | tee -a "$GITHUB_STEP_SUMMARY"
