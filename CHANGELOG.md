@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/davereid/github-action-cache-ddev/compare/v1.1.0...v1.2.0) (2026-11-29)
+
+
+### Features
+
+* include patches.lock.json in the cache key ([#17](https://github.com/davereid/github-action-cache-ddev/issues/17)) ([4623d55](https://github.com/davereid/github-action-cache-ddev/commit/4623d551614ca772c3d256bccba21f712e2fd3c5))
+
 ## [1.1.0](https://github.com/davereid/github-action-cache-ddev/compare/v1.0.0...v1.1.0) (2026-11-25)
 
 
