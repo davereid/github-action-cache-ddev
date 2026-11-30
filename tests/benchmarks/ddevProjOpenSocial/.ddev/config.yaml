@@ -1,0 +1,5 @@
+name: cache-ddev-bench-social
+type: php
+docroot: html
+php_version: "8.3"
+omit_containers: [db]

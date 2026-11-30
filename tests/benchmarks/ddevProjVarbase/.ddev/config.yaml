@@ -1,0 +1,7 @@
+name: cache-ddev-bench-varbase
+type: php
+docroot: web
+php_version: "8.3"
+nodejs_version: "24"
+corepack_enable: true
+omit_containers: [db]

@@ -1,0 +1,163 @@
+name: Benchmark
+
+# Times ddev start and the dependency install with and without a warm cache,
+# for Drupal core alone, Drupal CMS, and two distributions with hundreds of packages and
+# patches: Open Social (composer-patches 1.x) and Varbase (composer-patches 2.x).
+on:
+  pull_request:
+    paths:
+      - .github/workflows/benchmark.yml
+      - tests/benchmarks/**
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  # Saves the cache the warm runs restore.
+  prime:
+    name: Prime cache (${{ matrix.project }})
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read # actions/checkout
+    strategy:
+      matrix:
+        project: [ddevProjDrupalCore, ddevProjDrupalCms, ddevProjOpenSocial, ddevProjVarbase]
+        include:
+          - project: ddevProjDrupalCore
+            install: ddev composer install
+          - project: ddevProjDrupalCms
+            install: ddev composer install
+          - project: ddevProjOpenSocial
+            install: ddev composer install
+          - project: ddevProjVarbase
+            install: ddev composer install && ddev yarn install --immutable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # @todo Pin to a release once one supports version: head (ddev/github-action-setup-ddev#57).
+      - uses: ddev/github-action-setup-ddev@798b95fd35b9eb13080a2b598d8827f8951d935e # main
+        with:
+          ddevDir: tests/benchmarks/${{ matrix.project }}
+          autostart: false
+
+      - uses: ./
+        with:
+          ddevDir: tests/benchmarks/${{ matrix.project }}
+
+      - name: Install dependencies to fill the cache
+        working-directory: tests/benchmarks/${{ matrix.project }}
+        env:
+          INSTALL: ${{ matrix.install }}
+        run: ddev start && eval "$INSTALL"
+
+  measure:
+    needs: prime
+    name: Measure (${{ matrix.project }}, ${{ matrix.cache }}, run ${{ matrix.run }})
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read # actions/checkout
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [ddevProjDrupalCore, ddevProjDrupalCms, ddevProjOpenSocial, ddevProjVarbase]
+        cache: [none, warm]
+        run: [1, 2, 3, 4, 5]
+        include:
+          - project: ddevProjVarbase
+            yarn: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # @todo Pin to a release once one supports version: head (ddev/github-action-setup-ddev#57).
+      - uses: ddev/github-action-setup-ddev@798b95fd35b9eb13080a2b598d8827f8951d935e # main
+        with:
+          ddevDir: tests/benchmarks/${{ matrix.project }}
+          autostart: false
+
+      - name: Start the clock
+        run: echo "T_BEGIN=$(date +%s)" >> "$GITHUB_ENV"
+
+      - uses: ./
+        id: cache
+        if: matrix.cache == 'warm'
+        with:
+          ddevDir: tests/benchmarks/${{ matrix.project }}
+
+      - name: Start DDEV
+        working-directory: tests/benchmarks/${{ matrix.project }}
+        run: |
+          echo "T_RESTORED=$(date +%s)" >> "$GITHUB_ENV"
+          ddev start
+          echo "T_STARTED=$(date +%s)" >> "$GITHUB_ENV"
+
+      # --profile times each line of output, and -v shows composer-patches' "Found cached patch" lines.
+      - name: Install Composer dependencies
+        working-directory: tests/benchmarks/${{ matrix.project }}
+        run: |
+          ddev composer install --profile -v
+          echo "T_COMPOSER=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Install Yarn dependencies
+        if: matrix.yarn
+        working-directory: tests/benchmarks/${{ matrix.project }}
+        run: ddev yarn install --immutable
+
+      - name: Stop the clock
+        run: echo "T_INSTALLED=$(date +%s)" >> "$GITHUB_ENV"
+
+      - name: Record the timings
+        env:
+          PROJECT: ${{ matrix.project }}
+          CACHE: ${{ matrix.cache }}
+          RUN: ${{ matrix.run }}
+          CACHE_HIT: ${{ steps.cache.outputs.cache-hit }}
+        run: |
+          # A warm run that missed the cache would skew the results.
+          if [[ "$CACHE" == 'warm' && "$CACHE_HIT" != 'true' ]]; then
+            echo "::error::The warm run didn't restore the cache saved by the prime job."
+            exit 1
+          fi
+          jq -n --arg project "$PROJECT" --arg cache "$CACHE" --argjson run "$RUN" \
+            --argjson restore $((T_RESTORED - T_BEGIN)) \
+            --argjson start $((T_STARTED - T_RESTORED)) \
+            --argjson composer $((T_COMPOSER - T_STARTED)) \
+            --argjson yarn $((T_INSTALLED - T_COMPOSER)) \
+            '{$project, $cache, $run, $restore, $start, $composer, $yarn, total: ($restore + $start + $composer + $yarn)}' \
+            | tee timing.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: timing-${{ matrix.project }}-${{ matrix.cache }}-${{ matrix.run }}
+          path: timing.json
+
+  report:
+    needs: measure
+    name: Report
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: timing-*
+          merge-multiple: false
+
+      # Medians of the runs, in seconds.
+      - name: Summarize the timings
+        run: |
+          {
+            echo '| Project | Cache | Runs | Restore | ddev start | Composer | Yarn | Total |'
+            echo '| --- | --- | --- | --- | --- | --- | --- | --- |'
+            jq -rs '
+              def median: sort | .[length / 2 | floor];
+              group_by(.project, .cache)[]
+              | "| \(.[0].project) | \(.[0].cache) | \(length) | \(map(.restore) | median)s | \(map(.start) | median)s | \(map(.composer) | median)s | \(map(.yarn) | median)s | \(map(.total) | median)s |"
+            ' timing-*/timing.json
+          } | tee -a "$GITHUB_STEP_SUMMARY"
