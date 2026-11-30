@@ -70,6 +70,21 @@ The cache key covers every `composer.lock`, `package-lock.json` and `yarn.lock` 
 
 Caching DDEV's Docker images doesn't help: restoring them takes longer than pulling them ([ddev/github-action-setup-ddev#15](https://github.com/ddev/github-action-setup-ddev/issues/15)). To skip the whole DDEV setup instead, including images and add-ons, use runners that start from a snapshot, as in [Using WarpBuild to speed up DDEV in CI](https://ddev.com/blog/ddev-ci-warpbuild/). Then this action isn't needed.
 
+## Benchmarks
+
+On GitHub-hosted runners, the cache saves little: downloads are fast, so restoring the cache costs about as much as it saves. Medians of 5 runs per project, timing the cache restore, `ddev start`, `composer install` and `yarn install` ([run of 2026-11-28](https://github.com/davereid/github-action-cache-ddev/actions/runs/46192401349)):
+
+| Project | Packages | No cache | Warm cache | Change |
+| --- | --- | --- | --- | --- |
+| Drupal core (`drupal/recommended-project`) | 68 Composer | 36s | 36s | 0s |
+| Drupal CMS 2.2.10 | 112 Composer | 35s | 36s | +1s |
+| Open Social | 240 Composer, 51 patches | 42s | 50s | +8s |
+| Varbase | 461 Composer, 73 patches, 804 npm (Yarn 4) | 62s | 59s | -3s |
+
+It helps more on self-hosted runners with slower downloads. On a large Drupal site's CI there, `yarn install` (Yarn 1) went from 54s to 9s, and `composer install` from 21s to 17s, while restoring its 598 MB cache took 17s.
+
+To run the benchmark again, start the `Benchmark` workflow (`.github/workflows/benchmark.yml`). It writes the median timings to the run summary.
+
 ## Drainpipe
 
 [Drainpipe](https://github.com/Lullabot/drainpipe)'s `ddev` action points Composer at `.ddev/.drainpipe-composer-cache` by default, which this action doesn't cache. Turn that off so Composer uses DDEV's cache:
