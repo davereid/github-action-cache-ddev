@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.1](https://github.com/davereid/github-action-cache-ddev/compare/v1.2.0...v1.2.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* include DDEV config, Node.js version files and package.json in the cache key ([#22](https://github.com/davereid/github-action-cache-ddev/issues/22)) ([acaeb2f](https://github.com/davereid/github-action-cache-ddev/commit/acaeb2fec2ccf7fbdfe54a44a6890d7f0f699b9e))
+
 ## [1.2.0](https://github.com/davereid/github-action-cache-ddev/compare/v1.1.0...v1.2.0) (2026-11-29)
 
 
