@@ -1,0 +1,5 @@
+name: cache-ddev-bench-core
+type: php
+docroot: web
+php_version: "8.3"
+omit_containers: [db]
