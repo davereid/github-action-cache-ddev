@@ -15,7 +15,7 @@ inputs:
 
 outputs:
   cache-hit:
-    description: 'Whether the cache was restored from an exact match for the lock files and DDEV version.'
+    description: "Whether the cache was restored from an exact match for the cache key: the DDEV version and the project's lock files, Node.js version files and DDEV config."
     value: ${{ steps.cache.outputs.cache-hit }}
 
 runs:
@@ -43,9 +43,15 @@ runs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ runner.temp }}/ddev-cache
-        # Lock files anywhere in the project, such as a theme's package-lock.json,
-        # but not those of installed packages.
-        key: ddev-cache-${{ runner.os }}-${{ runner.arch }}-${{ steps.ddev.outputs.version }}-${{ hashFiles(format('{0}/**/composer.lock', inputs.ddevDir), format('{0}/**/package-lock.json', inputs.ddevDir), format('{0}/**/yarn.lock', inputs.ddevDir), format('{0}/**/patches.lock.json', inputs.ddevDir), format('!{0}/**/node_modules/**', inputs.ddevDir), format('!{0}/**/vendor/**', inputs.ddevDir), format('{0}/.ddev/config.yaml', inputs.ddevDir)) }}
+        # Keep this list in sync with the README's "Cache key" section.
+        # Files anywhere in the project, such as a theme's package-lock.json,
+        # but not those of installed packages: the exclusions must come after
+        # them, since hashFiles() applies patterns in order. package.json holds
+        # Corepack's packageManager and engines.node, which nodejs_version: auto
+        # or engine reads, like .n-node-version, .node-version and .nvmrc, in
+        # the project root or nodejs_root. DDEV merges config.*.yaml files over
+        # config.yaml.
+        key: ddev-cache-${{ runner.os }}-${{ runner.arch }}-${{ steps.ddev.outputs.version }}-${{ hashFiles(format('{0}/**/composer.lock', inputs.ddevDir), format('{0}/**/package-lock.json', inputs.ddevDir), format('{0}/**/npm-shrinkwrap.json', inputs.ddevDir), format('{0}/**/yarn.lock', inputs.ddevDir), format('{0}/**/patches.lock.json', inputs.ddevDir), format('{0}/**/package.json', inputs.ddevDir), format('{0}/**/.n-node-version', inputs.ddevDir), format('{0}/**/.node-version', inputs.ddevDir), format('{0}/**/.nvmrc', inputs.ddevDir), format('!{0}/**/node_modules/**', inputs.ddevDir), format('!{0}/**/vendor/**', inputs.ddevDir), format('{0}/.ddev/config*.yaml', inputs.ddevDir), format('{0}/.ddev/config*.yml', inputs.ddevDir)) }}
         restore-keys: ddev-cache-${{ runner.os }}-${{ runner.arch }}-
 
     # DDEV keeps its caches in a Docker volume that actions/cache can't reach.
@@ -59,7 +65,8 @@ runs:
       run: |
         # A cache path set in the project's config bypasses the mounted directories,
         # e.g. Drainpipe's .ddev/.drainpipe-composer-cache.
-        grep -H -E '(COMPOSER_CACHE_DIR|npm_config_cache|YARN_CACHE_FOLDER|YARN_GLOBAL_FOLDER|COREPACK_HOME)=' .ddev/config*.yaml \
+        # -s: a pattern with no matching file stays literal, e.g. .ddev/.env*.
+        grep -s -H -E '(COMPOSER_CACHE_DIR|npm_config_cache|YARN_CACHE_FOLDER|YARN_GLOBAL_FOLDER|COREPACK_HOME)=' .ddev/config*.yaml .ddev/config*.yml .ddev/.env* \
           | while IFS= read -r match; do
               echo "::warning::${match} overrides DDEV's cache path, so github-action-cache-ddev doesn't cache it."
             done || true
