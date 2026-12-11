@@ -49,7 +49,7 @@ default: `true`
 
 ### cache-hit
 
-`true` when the cache was restored from an exact match for the lock files and DDEV version.
+`true` when the cache was restored from an exact match for the [cache key](#cache-key).
 
 ## How it works
 
@@ -66,7 +66,19 @@ DDEV keeps package caches in a Docker volume: `ddev-global-cache` up to v1.25, a
 
 Shell history and the Terminus cache, which holds a login session, aren't cached.
 
-The cache key covers every `composer.lock`, `package-lock.json`, `yarn.lock` and `patches.lock.json` in the project (such as a theme's, but not those under `node_modules` or `vendor`), `.ddev/config.yaml` and the `.ddev/config.*.yaml` files DDEV merges over it, `.nvmrc` (which `nodejs_version: auto` reads), and the DDEV version. When any of them changes, the newest older cache is restored, and a new one is saved at the end of the job.
+### Cache key
+
+The cache key is made of the runner's OS and architecture, the DDEV version, and a hash of these files. When any of them changes, the newest older cache is restored, and a new one is saved at the end of the job.
+
+| Files | Where | Why |
+| --- | --- | --- |
+| `composer.lock`, `patches.lock.json` | Anywhere in the project | Composer packages and patches |
+| `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock` | Anywhere in the project | npm and Yarn packages |
+| `package.json` | Anywhere in the project | `packageManager`, the Yarn or pnpm version Corepack downloads, and `engines.node` |
+| `.n-node-version`, `.node-version`, `.nvmrc` | Anywhere in the project | The Node.js version, with `nodejs_version: auto` (in the project root or [`nodejs_root`](https://docs.ddev.com/en/stable/users/configuration/config/#nodejs_root)) |
+| `config.yaml`, `config.*.yaml`, `config.*.yml` | `.ddev/` | DDEV settings such as `php_version` and `nodejs_version`, including the files DDEV merges over `config.yaml` |
+
+"Anywhere in the project" includes subdirectories, such as a theme's, but not `node_modules` or `vendor`.
 
 ## Composer patches
 
@@ -87,4 +99,4 @@ Caching DDEV's Docker images doesn't help: restoring them takes longer than pull
 
 Drainpipe's action starts DDEV, so this action restarts it.
 
-The action warns when `.ddev/config*.yaml` sets `COMPOSER_CACHE_DIR`, `npm_config_cache`, `YARN_CACHE_FOLDER`, `YARN_GLOBAL_FOLDER` or `COREPACK_HOME`, since those paths bypass the cache.
+The action warns when `.ddev/config*.yaml`, `.ddev/config*.yml` or a `.ddev/.env*` file sets `COMPOSER_CACHE_DIR`, `npm_config_cache`, `YARN_CACHE_FOLDER`, `YARN_GLOBAL_FOLDER` or `COREPACK_HOME`, since those paths bypass the cache.
